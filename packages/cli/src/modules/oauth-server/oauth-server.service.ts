@@ -58,6 +58,11 @@ export class OAuthServerService implements OAuthServerProvider {
 					return undefined;
 				}
 
+				// Some clients echo back the `scope` they saw on registration and
+				// reject responses that include `scope: ''`. Omit the field
+				// entirely when no scopes are advertised.
+				const supportedScopes = this.resourceRegistry.getAllScopes();
+
 				return {
 					client_id: client.id,
 					client_name: client.name,
@@ -69,7 +74,7 @@ export class OAuthServerService implements OAuthServerProvider {
 						client_secret_expires_at: client.clientSecretExpiresAt,
 					}),
 					response_types: ['code'],
-					scope: this.resourceRegistry.getAllScopes().join(' '),
+					...(supportedScopes.length > 0 && { scope: supportedScopes.join(' ') }),
 					logo_uri: undefined,
 					tos_uri: undefined,
 				};
@@ -168,6 +173,22 @@ export class OAuthServerService implements OAuthServerProvider {
 
 		try {
 			const resource = await this.resolveAndValidateResourceIndicator(params.resource?.toString());
+
+			const targetResource = resource
+				? await this.resourceRegistry.getByResourceUrl(resource)
+				: this.resourceRegistry.getDefaultResource();
+			const allowedUris = (await targetResource?.getAllowedRedirectUris?.()) ?? [];
+			if (allowedUris.length > 0 && !allowedUris.includes(params.redirectUri)) {
+				this.logger.warn('Invalid redirect URI attempted', {
+					clientId: client.client_id,
+					attemptedUri: params.redirectUri,
+				});
+				res.status(400).json({
+					error: 'invalid_request',
+					error_description: 'Redirect URI not in allowed list',
+				});
+				return;
+			}
 
 			this.oauthSessionService.createSession(res, {
 				clientId: client.client_id,
