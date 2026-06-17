@@ -286,20 +286,6 @@ export class Start extends BaseCommand<z.infer<typeof flagsSchema>> {
 		await Container.get(AuthHandlerRegistry).init();
 
 		if (this.instanceSettings.isMultiMain) {
-			// we instantiate `PrometheusMetricsService` early to register its multi-main event handlers
-			if (this.globalConfig.endpoints.metrics.enable) {
-				const { PrometheusMetricsService } = await import('@/metrics/prometheus');
-				Container.get(PrometheusMetricsService);
-			}
-
-			// we instantiate `WorkflowPublicationOutboxConsumer` early to register its multi-main event handlers
-			if (this.globalConfig.workflows.useWorkflowPublicationService) {
-				const { WorkflowPublicationOutboxConsumer } = await import(
-					'@/workflows/publication/workflow-publication-outbox-consumer'
-				);
-				Container.get(WorkflowPublicationOutboxConsumer);
-			}
-
 			Container.get(MultiMainSetup).registerEventHandlers();
 		}
 
