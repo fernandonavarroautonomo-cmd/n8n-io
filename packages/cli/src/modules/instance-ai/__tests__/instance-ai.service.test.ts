@@ -161,6 +161,7 @@ import {
 
 import { UserError } from 'n8n-workflow';
 
+import { EvalThreadCredentialAllowlistService } from '../eval/thread-credential-allowlist.service';
 import { InstanceAiService } from '../instance-ai.service';
 
 import type { InstanceAiConfig } from '@n8n/config';
@@ -419,6 +420,7 @@ type TemporaryCleanupService = {
 	aiBuilderTemporaryWorkflowRepository: {
 		findByThread: jest.MockedFunction<(threadId: string) => Promise<MarkedWorkflow[]>>;
 	};
+	evalCredentialAllowlists: EvalThreadCredentialAllowlistService;
 	adapterService: {
 		createContext: jest.MockedFunction<
 			(
@@ -528,6 +530,7 @@ function createTemporaryCleanupService({
 	service.aiBuilderTemporaryWorkflowRepository = {
 		findByThread: jest.fn(async (_threadId: string) => markedWorkflows),
 	};
+	service.evalCredentialAllowlists = new EvalThreadCredentialAllowlistService();
 	service.adapterService = {
 		createContext: jest.fn((_user: User, _options: { threadId: string }) => ({
 			workflowService: { archiveIfAiTemporary },
@@ -889,6 +892,7 @@ describe('InstanceAiService — runtime workspace setup', () => {
 			sendCorrectionToTask: jest.Mock;
 			sandboxService: InstanceAiSandboxService;
 			domainAccessTrackersByThread: Map<string, unknown>;
+			evalCredentialAllowlists: EvalThreadCredentialAllowlistService;
 		};
 		service.settingsService = {
 			getAdminSettings: jest.fn(() => ({ localGatewayDisabled: false, sandboxEnabled: true })),
@@ -949,6 +953,7 @@ describe('InstanceAiService — runtime workspace setup', () => {
 			},
 			aiService: { isProxyEnabled: jest.fn(() => false), getClient: jest.fn() },
 		});
+		service.evalCredentialAllowlists = new EvalThreadCredentialAllowlistService();
 		(createAllTools as jest.Mock).mockReturnValue(new Map());
 		const sandbox = { id: 'sandbox-1' };
 		const workspace = {
