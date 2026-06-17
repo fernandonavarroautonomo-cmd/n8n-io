@@ -2,12 +2,12 @@ import { AiWorkflowBuilderService, createPassthroughSsrfGuard } from '@n8n/ai-wo
 import type { ResourceLocatorCallbackFactory } from '@n8n/ai-workflow-builder';
 import { ChatPayload } from '@n8n/ai-workflow-builder/dist/workflow-builder-agent';
 import { Logger } from '@n8n/backend-common';
-import { SsrfProtectionService } from '@n8n/backend-network';
+import { OutboundHttp, SsrfProtectionService } from '@n8n/backend-network';
 import { GlobalConfig, SsrfProtectionConfig } from '@n8n/config';
 import { Service } from '@n8n/di';
 import { AiAssistantClient } from '@n8n_io/ai-assistant-sdk';
 import * as fs from 'fs';
-import * as path from 'path';
+import { InstanceSettings } from 'n8n-core';
 import type {
 	INodeCredentials,
 	INodeParameters,
@@ -15,6 +15,7 @@ import type {
 	IUser,
 	ITelemetryTrackProperties,
 } from 'n8n-workflow';
+import * as path from 'path';
 
 import { N8N_VERSION } from '@/constants';
 import { License } from '@/license';
@@ -22,7 +23,6 @@ import { LoadNodesAndCredentials } from '@/load-nodes-and-credentials';
 import { WorkflowBuilderSessionRepository } from '@/modules/workflow-builder';
 import { Push } from '@/push';
 import { DynamicNodeParametersService } from '@/services/dynamic-node-parameters.service';
-import { InstanceSettings } from 'n8n-core';
 import { UrlService } from '@/services/url.service';
 import { Telemetry } from '@/telemetry';
 import { getBase } from '@/workflow-execute-additional-data';
@@ -52,6 +52,7 @@ export class WorkflowBuilderService {
 		private readonly sessionRepository: WorkflowBuilderSessionRepository,
 		private readonly ssrfConfig: SsrfProtectionConfig,
 		private readonly ssrfProtectionService: SsrfProtectionService,
+		private readonly outboundHttp: OutboundHttp,
 	) {
 		// Register a post-processor to update node types when they change.
 		// This ensures newly installed/updated/uninstalled community packages are recognized
@@ -158,6 +159,14 @@ export class WorkflowBuilderService {
 			? this.ssrfProtectionService
 			: createPassthroughSsrfGuard();
 
+		// Outbound AI provider calls route through the single transport implementer
+		// (`@n8n/backend-network`): env proxy honoured, SSRF disabled (fixed provider
+		// hosts plus user-configured base URLs). A `fetch` replacement is used (not a
+		// raw dispatcher) so it stays compatible with the provider SDKs' own undici.
+		const modelFetch = this.outboundHttp
+			.transport({ proxy: 'env', ssrf: 'disabled' })
+			.asCustomFetch();
+
 		this.service = new AiWorkflowBuilderService(
 			nodeTypeDescriptions,
 			this.sessionRepository,
@@ -171,6 +180,7 @@ export class WorkflowBuilderService {
 			this.resolveBuiltinNodeDefinitionDirs(),
 			resourceLocatorCallbackFactory,
 			ssrfGuard,
+			modelFetch,
 		);
 
 		return this.service;

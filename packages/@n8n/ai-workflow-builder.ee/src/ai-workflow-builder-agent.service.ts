@@ -48,6 +48,10 @@ export class AiWorkflowBuilderService {
 		private readonly nodeDefinitionDirs?: string[],
 		private readonly resourceLocatorCallbackFactory?: ResourceLocatorCallbackFactory,
 		private readonly ssrf?: SsrfGuard,
+		private readonly modelFetch?: (
+			input: RequestInfo | URL,
+			init?: RequestInit,
+		) => Promise<Response>,
 	) {
 		this.nodeTypes = this.filterNodeTypes(parsedNodeTypes);
 		this.sessionManager = new SessionManagerService(this.nodeTypes, sessionStorage, logger);
@@ -63,7 +67,7 @@ export class AiWorkflowBuilderService {
 		this.sessionManager.updateNodeTypes(this.nodeTypes);
 	}
 
-	private static async getAnthropicClaudeModel({
+	private async getAnthropicClaudeModel({
 		baseUrl,
 		authHeaders = {},
 		apiKey = '-',
@@ -80,6 +84,7 @@ export class AiWorkflowBuilderService {
 				// eslint-disable-next-line @typescript-eslint/naming-convention
 				'anthropic-beta': 'prompt-caching-2024-07-31',
 			},
+			fetch: this.modelFetch,
 		});
 	}
 
@@ -121,7 +126,7 @@ export class AiWorkflowBuilderService {
 					authHeaders,
 				};
 
-				const anthropicClaude = await AiWorkflowBuilderService.getAnthropicClaudeModel(modelConfig);
+				const anthropicClaude = await this.getAnthropicClaudeModel(modelConfig);
 
 				const tracingClient = new TracingClient({
 					apiKey: '-',
@@ -140,7 +145,7 @@ export class AiWorkflowBuilderService {
 
 			// If base URL is not set, use environment variables
 			const envConfig = { apiKey: process.env.N8N_AI_ANTHROPIC_KEY ?? '' };
-			const anthropicClaude = await AiWorkflowBuilderService.getAnthropicClaudeModel(envConfig);
+			const anthropicClaude = await this.getAnthropicClaudeModel(envConfig);
 
 			return { anthropicClaude };
 		} catch (error) {

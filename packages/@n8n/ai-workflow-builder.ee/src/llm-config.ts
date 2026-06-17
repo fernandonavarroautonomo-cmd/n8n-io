@@ -3,7 +3,8 @@ import type { BaseChatModel } from '@langchain/core/language_models/chat_models'
 
 import { MAX_OUTPUT_TOKENS } from '@/constants';
 
-import { getProxyAgent } from './utils/http-proxy-agent';
+/** A `fetch`-compatible function (the AI SDKs accept this as their `fetch` option). */
+type FetchFn = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 
 /**
  * Configuration for LLM provider initialization.
@@ -12,6 +13,17 @@ export interface LLMProviderConfig {
 	apiKey: string;
 	baseUrl?: string;
 	headers?: Record<string, string>;
+	/**
+	 * Proxy/SSRF-aware `fetch` built by `@n8n/backend-network` (the single
+	 * transport implementer) and supplied by the caller. Passed to the provider
+	 * SDK's `fetch` option so calls route through the configured HTTP(S)_PROXY.
+	 *
+	 * A `fetch` replacement (rather than an undici `dispatcher`) is used on
+	 * purpose: it is self-contained on backend-network's own undici, so it stays
+	 * compatible with the SDKs' bundled undici version. When omitted the SDK uses
+	 * its default transport (no proxy).
+	 */
+	fetch?: FetchFn;
 }
 
 export const gpt52 = async (config: LLMProviderConfig) => {
@@ -24,9 +36,7 @@ export const gpt52 = async (config: LLMProviderConfig) => {
 		configuration: {
 			baseURL: config.baseUrl,
 			defaultHeaders: config.headers,
-			fetchOptions: {
-				dispatcher: getProxyAgent(config.baseUrl ?? 'https://api.openai.com/v1'),
-			},
+			fetch: config.fetch,
 		},
 	});
 };
@@ -41,9 +51,7 @@ export const anthropicClaudeSonnet45 = async (config: LLMProviderConfig) => {
 		anthropicApiUrl: config.baseUrl,
 		clientOptions: {
 			defaultHeaders: config.headers,
-			fetchOptions: {
-				dispatcher: getProxyAgent(config.baseUrl),
-			},
+			fetch: config.fetch,
 		},
 	});
 
@@ -65,9 +73,7 @@ export const anthropicClaudeSonnet45Think = async (config: LLMProviderConfig) =>
 		},
 		clientOptions: {
 			defaultHeaders: config.headers,
-			fetchOptions: {
-				dispatcher: getProxyAgent(config.baseUrl),
-			},
+			fetch: config.fetch,
 		},
 	});
 
@@ -88,9 +94,7 @@ export const anthropicHaiku45 = async (config: LLMProviderConfig) => {
 		anthropicApiUrl: config.baseUrl,
 		clientOptions: {
 			defaultHeaders: config.headers,
-			fetchOptions: {
-				dispatcher: getProxyAgent(config.baseUrl),
-			},
+			fetch: config.fetch,
 		},
 	});
 
@@ -110,9 +114,7 @@ export const anthropicClaudeOpus45 = async (config: LLMProviderConfig) => {
 		anthropicApiUrl: config.baseUrl,
 		clientOptions: {
 			defaultHeaders: config.headers,
-			fetchOptions: {
-				dispatcher: getProxyAgent(config.baseUrl),
-			},
+			fetch: config.fetch,
 		},
 	});
 
@@ -147,9 +149,7 @@ function createOpenRouterModel(modelName: string) {
 					'HTTP-Referer': 'https://n8n.io',
 					'X-Title': 'n8n AI Workflow Builder',
 				},
-				fetchOptions: {
-					dispatcher: getProxyAgent(OPENROUTER_BASE_URL),
-				},
+				fetch: config.fetch,
 			},
 		});
 	};

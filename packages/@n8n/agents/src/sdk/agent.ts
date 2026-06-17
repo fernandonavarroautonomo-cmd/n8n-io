@@ -25,6 +25,7 @@ import {
 } from '../runtime/delegate-sub-agent-tool';
 import { RECALL_MEMORY_TOOL_NAME } from '../runtime/episodic-memory';
 import { AgentEventBus } from '../runtime/event-bus';
+import type { FetchFn } from '../runtime/model-factory';
 import { RunStateManager } from '../runtime/run-state';
 import { isSdkOwnedBuiltInTool } from '../runtime/sdk-owned-tool';
 import { WRITE_TODOS_TOOL_NAME } from '../runtime/write-todos-tool';
@@ -131,6 +132,8 @@ export class Agent implements BuiltAgent, AgentBuilder {
 
 	private modelConfig?: ModelConfig;
 
+	private modelFetchValue?: FetchFn;
+
 	private instructionProviderOpts?: ProviderOptions;
 
 	private instructionsText?: string;
@@ -213,6 +216,15 @@ export class Agent implements BuiltAgent, AgentBuilder {
 		} else {
 			this.modelConfig = providerOrIdOrConfig;
 		}
+		return this;
+	}
+
+	/**
+	 * Provide a proxy/SSRF-aware `fetch` (built by `@n8n/backend-network`) for the agent's model calls.
+	 * When unset, model construction falls back to the ambient HTTP_PROXY resolver.
+	 */
+	modelFetch(fetch: FetchFn): this {
+		this.modelFetchValue = fetch;
 		return this;
 	}
 
@@ -927,6 +939,7 @@ export class Agent implements BuiltAgent, AgentBuilder {
 		return {
 			name: this.name,
 			model: modelConfig,
+			...(this.modelFetchValue !== undefined ? { modelFetch: this.modelFetchValue } : {}),
 			instructions,
 			tools: allTools.length > 0 ? allTools : undefined,
 			deferredTools: finalDeferredTools.length > 0 ? finalDeferredTools : undefined,

@@ -58,7 +58,7 @@ import { createFilteredLogger } from './logger';
 import { saveMessagesToThread } from './memory-store';
 import { AgentMessageList, type SerializedMessageList } from './message-list';
 import { fromAiFinishReason, fromAiMessages, normalizeToolInputForModel } from './messages';
-import { createModel } from './model-factory';
+import { createModel, type FetchFn } from './model-factory';
 import {
 	runObservationLogObserver,
 	type ObservationLogObserverMemory,
@@ -203,6 +203,11 @@ function buildAgentRootInputAttributes(config: AgentRuntimeConfig): Record<strin
 export interface AgentRuntimeConfig {
 	name: string;
 	model: ModelConfig;
+	/**
+	 * Proxy/SSRF-aware `fetch` (built by `@n8n/backend-network`) used for all model calls in this runtime.
+	 * When unset, model construction falls back to the ambient HTTP_PROXY resolver.
+	 */
+	modelFetch?: FetchFn;
 	instructions: string;
 	instructionProviderOptions?: ProviderOptions;
 	tools?: BuiltTool[];
@@ -1149,6 +1154,7 @@ export class AgentRuntime {
 				resourceId: options.persistence.resourceId,
 				titleConfig: this.config.titleGeneration,
 				agentModel: this.config.model,
+				modelFetch: this.config.modelFetch,
 				turnDelta: list.turnDelta(),
 				executionCounter: options.executionCounter,
 			});
@@ -1561,6 +1567,7 @@ export class AgentRuntime {
 				resourceId: options.persistence.resourceId,
 				titleConfig: this.config.titleGeneration,
 				agentModel: this.config.model,
+				modelFetch: this.config.modelFetch,
 				turnDelta: list.turnDelta(),
 				executionCounter: options.executionCounter,
 			});
@@ -2460,7 +2467,7 @@ export class AgentRuntime {
 	) {
 		const { Output, jsonSchema } = getAiSdk();
 		const aiProviderTools = toAiSdkProviderTools(this.config.providerTools);
-		const model = createModel(this.config.model);
+		const model = createModel(this.config.model, this.config.modelFetch);
 		const outputSchema = this.config.structuredOutput;
 		const isRawJsonSchemaOutput = outputSchema !== undefined && !isZodSchema(outputSchema);
 		const providerOptions = this.relaxStrictJsonSchemaIfNeeded(

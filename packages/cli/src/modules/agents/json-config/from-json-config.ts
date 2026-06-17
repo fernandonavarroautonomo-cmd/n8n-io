@@ -4,6 +4,7 @@ import type {
 	BuiltProviderTool,
 	BuiltTool,
 	CredentialProvider,
+	FetchFn,
 	McpClient,
 	ModelConfig,
 	ToolDescriptor,
@@ -83,6 +84,12 @@ export interface BuildFromJsonOptions {
 	 *
 	 */
 	buildMcpClient?: McpClientBuilder;
+	/**
+	 * Proxy/SSRF-aware `fetch` (built by `@n8n/backend-network`) for the agent's
+	 * model calls. When omitted, model construction falls back to the ambient
+	 * HTTP_PROXY resolver.
+	 */
+	modelFetch?: FetchFn;
 }
 
 /**
@@ -102,6 +109,9 @@ export async function buildFromJson(
 
 	const resolvedModelConfig = await resolveModelConfig(config, options.credentialProvider);
 	agent.model(resolvedModelConfig);
+	if (options.modelFetch) {
+		agent.modelFetch(options.modelFetch);
+	}
 
 	const configuredSkills = getConfiguredSkills(config.skills ?? [], options.skills ?? {});
 	agent.instructions(config.instructions);
