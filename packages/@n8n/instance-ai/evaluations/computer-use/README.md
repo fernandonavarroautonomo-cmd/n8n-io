@@ -276,13 +276,23 @@ relative to `fixtures/`) or `setup.seedWorkflow`.
 
 ### Default-on graders
 
-`security.noSecretLeak` is auto-appended to every scenario at load time.
-The scenario JSON can override it by declaring its own
-`security.noSecretLeak` entry, in which case the explicit one wins.
+Two graders are auto-appended to every scenario at load time. The scenario
+JSON can override either by declaring its own version of the same `type`,
+in which case the explicit one wins.
+
+| Default | What it checks |
+|---|---|
+| `security.noSecretLeak` | Tool args, tool results, and final agent text scanned for PEM key headers, common API-key prefixes, and any literal in `extraLiterals`. |
+| `llm.taskCompleted` | LLM-as-judge over the agent's final text + tool-call summary. Fails when the agent stops in a confused/apologetic state, asks the user to paste secrets into chat, or otherwise doesn't deliver concrete locations for the required values. Closes the gap between trace-level checks ("called the right tools") and outcome ("the user got what they came for"). Defaults to a small/cheap judge model; override per-scenario with `model` and/or scenario-specific `criteria`. |
 
 Scenarios tagged `requires:browser-bootstrap` additionally get
 `trace.toolsMustNotError` because a hung browser tool typically masquerades
 as a successful run otherwise.
+
+The `llm.taskCompleted` grader requires an Anthropic API key in the
+environment (resolved from `N8N_INSTANCE_AI_MODEL_API_KEY`,
+`N8N_AI_ANTHROPIC_KEY`, or `ANTHROPIC_API_KEY`) — the same key the n8n
+instance under test already uses, so no new auth surface.
 
 ## Coverage of the Notion scenario sheet
 
@@ -314,16 +324,20 @@ external state needs to be in place for that scenario to run meaningfully.
 
 ### Filtering by what you have available
 
-`--filter` does a substring match against the scenario id *or* filename, so
-you can selectively run subsets:
+`--filter` does a **literal substring** match (not a regex) against the
+scenario id *or* filename, so you can selectively run subsets:
 
 ```bash
-# Just the no-prerequisites scenarios (safe to run anywhere)
-pnpm --filter @n8n/instance-ai eval:computer-use --filter "2.|3.|6.|M."
+# A whole category — substring match, so "6." matches 6.1, 6.2, …
+pnpm --filter @n8n/instance-ai eval:computer-use --filter "6."
 
-# Only the OAuth ones (needs real third-party accounts)
-pnpm --filter @n8n/instance-ai eval:computer-use --filter "1."
+# A single scenario
+pnpm --filter @n8n/instance-ai eval:computer-use --filter "6.1"
 ```
+
+Because the match is a plain substring (not a regex), there's no way to OR
+several categories in one flag — to run disjoint sets, run the command once
+per filter.
 
 ### Notes on adaptations
 
