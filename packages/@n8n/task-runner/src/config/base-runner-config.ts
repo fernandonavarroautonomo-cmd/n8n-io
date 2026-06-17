@@ -39,6 +39,13 @@ export class BaseRunnerConfig {
 	@Env('N8N_RUNNERS_AUTO_SHUTDOWN_TIMEOUT')
 	idleTimeout: number = 0;
 
+	/**
+	 * How long (in seconds) the runner keeps offering and serving tasks after being asked
+	 * to shut down, before it commits to draining. Mirrors n8n's graceful-shutdown period.
+	 */
+	@Env('N8N_RUNNERS_GRACEFUL_SHUTDOWN_TIMEOUT')
+	gracefulShutdownTimeout: number = 30;
+
 	@Env('GENERIC_TIMEZONE')
 	timezone: string = 'America/New_York';
 
